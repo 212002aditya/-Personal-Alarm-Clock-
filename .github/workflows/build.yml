@@ -41,8 +41,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Check AndroidManifest XML
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          path = "app/src/main/AndroidManifest.xml"
+
+          try:
+              ET.parse(path)
+              print("SUCCESS: AndroidManifest.xml is valid XML.")
+          except ET.ParseError as error:
+              print("ERROR: AndroidManifest.xml is invalid.")
+              print(f"Details: {error}")
+              raise SystemExit(1)
+          PY
+
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace --info
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -51,4 +67,3 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
- 
