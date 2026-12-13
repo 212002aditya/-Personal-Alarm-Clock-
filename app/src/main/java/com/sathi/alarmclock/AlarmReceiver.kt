@@ -1,52 +1,42 @@
+
 package com.sathi.alarmclock
 
-import android.app.Notification
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
 class AlarmReceiver : BroadcastReceiver() {
 
-    override fun onReceive(context: Context, intent: Intent?) {
+    override fun onReceive(context: Context, intent: Intent) {
+        val alarmId = intent.getIntExtra("alarm_id", -1)
+        if (alarmId == -1) return
 
-        val openApp = PendingIntent.getActivity(
+        val snooze = intent.getBooleanExtra("snooze", false)
+        val alarm = AlarmStore.find(context, alarmId)
+
+        val vibrate = alarm?.vibrate
+            ?: intent.getBooleanExtra("vibrate", true)
+
+        val activityIntent = Intent(
             context,
-            2001,
-            Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or
-                PendingIntent.FLAG_IMMUTABLE
-        )
+            AlarmRingingActivity::class.java
+        ).apply {
+            putExtra("alarm_id", alarmId)
+            putExtra("vibrate", vibrate)
+            putExtra("snooze", snooze)
 
-        val notification = Notification.Builder(
-            context,
-            CHANNEL_ID
-        )
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("अलार्म बज रहा है")
-            .setContentText("आपका Personal Alarm Clock")
-            .setContentIntent(openApp)
-            .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_ALARM)
-            .setPriority(Notification.PRIORITY_MAX)
-            .build()
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+        }
 
-        val manager = context.getSystemService(
-            Context.NOTIFICATION_SERVICE
-        ) as NotificationManager
+        context.startActivity(activityIntent)
 
-        manager.notify(3001, notification)
-
-        context.getSharedPreferences(
-            "alarm",
-            Context.MODE_PRIVATE
-        ).edit()
-            .putBoolean("enabled", false)
-            .apply()
-    }
-
-    companion object {
-        const val CHANNEL_ID = "personal_alarm_channel"
+        if (!snooze && alarm != null &&
+            alarm.repeatDays.isNotEmpty()
+        ) {
+            AlarmScheduler.schedule(context, alarm)
+        }
     }
 }
